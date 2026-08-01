@@ -74,7 +74,7 @@
 </template>
 
 <script lang="ts">
-import { Mixins, Ref } from 'vue-property-decorator'
+import { Mixins, Ref, Watch } from 'vue-property-decorator'
 import BaseMixin from '@/components/mixins/base'
 import { validGcodeExtensions } from '@/store/variables'
 import Component from 'vue-class-component'
@@ -123,6 +123,7 @@ export default class TheTopbar extends Mixins(BaseMixin, ThemeMixin) {
     topbarHeight = topbarHeight
 
     showEmergencyStopDialog = false
+    machineModel = ''
 
     uploadSnackbar: uploadSnackbar = {
         status: false,
@@ -174,6 +175,7 @@ export default class TheTopbar extends Mixins(BaseMixin, ThemeMixin) {
     }
 
     get printerName(): string {
+        if (this.machineModel.length) return this.machineModel
         if (this.$store.state.gui.general.printername.length) return this.$store.state.gui.general.printername
 
         return this.$store.state.printer.hostname
@@ -212,6 +214,11 @@ export default class TheTopbar extends Mixins(BaseMixin, ThemeMixin) {
         return this.$store.state.gui?.uiSettings?.defaultNavigationStateSetting ?? 'alwaysOpen'
     }
 
+    @Watch('socketIsConnected', { immediate: true })
+    onSocketConnectionChanged(isConnected: boolean) {
+        if (isConnected) void this.loadMachineModel()
+    }
+
     mounted() {
         //this.naviDrawer = this.$vuetify.breakpoint.lgAndUp
         switch (this.defaultNavigationStateSetting) {
@@ -225,6 +232,19 @@ export default class TheTopbar extends Mixins(BaseMixin, ThemeMixin) {
 
             default:
                 this.naviDrawer = this.$vuetify.breakpoint.lgAndUp
+        }
+    }
+
+    async loadMachineModel() {
+        try {
+            const url = `${this.apiUrl}/server/files/config/printer_model.conf?time=${Date.now()}`
+            const response = await axios.get<string>(url, { responseType: 'text' })
+            const modelName = response.data.split(/\r?\n/).find((line) => line.trim().length)
+            this.machineModel = modelName?.trim() ?? ''
+        } catch {
+            // Generic Mainsail installs may not provide this board-generated file.
+            // Preserve the configured printer name or hostname instead of showing an empty title.
+            this.machineModel = ''
         }
     }
 
