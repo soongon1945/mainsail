@@ -210,6 +210,10 @@ export const mutations: MutationTree<FileState> = {
         const parent = findDirectory(state.filetree, (payload.item.root + '/' + path).split('/'))
 
         if (parent) {
+            // Bind mounts may emit create_dir more than once for one path; keep the UI tree idempotent.
+            const exists = parent.some((element: FileStateFile) => element.isDirectory && element.filename === dirname)
+            if (exists) return
+
             parent.push({
                 isDirectory: true,
                 filename: dirname,
@@ -224,9 +228,13 @@ export const mutations: MutationTree<FileState> = {
         let currentPath = payload.item.path.substr(0, payload.item.path.lastIndexOf('/'))
         const delPath = payload.item.path.substr(payload.item.path.lastIndexOf('/') + 1)
         currentPath = findDirectory(state.filetree, (payload.item.root + '/' + currentPath).split('/'))
-        const index = currentPath.findIndex((element: FileStateFile) => element.filename === delPath)
 
-        if (index >= 0 && currentPath[index]) currentPath.splice(index, 1)
+        if (!currentPath) return
+
+        // Remove stale duplicates created by older clients so one unplug event clears every matching row.
+        for (let index = currentPath.length - 1; index >= 0; index--) {
+            if (currentPath[index].isDirectory && currentPath[index].filename === delPath) currentPath.splice(index, 1)
+        }
     },
 
     setRootUpdate(state, payload) {
