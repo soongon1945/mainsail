@@ -20,7 +20,8 @@ export default function buildReleaseInfo(): PluginOption {
                 await releaseInfoFile.writeFile(
                     JSON.stringify({
                         project_name: 'mainsail',
-                        project_owner: 'mainsail-crew',
+                        // Moonraker validates updates against this fork owner and otherwise overrides the configured repo.
+                        project_owner: 'soongon1945',
                         version: `v${versionIdentifier}`,
                     })
                 )
